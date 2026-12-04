@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync(__dirname+'/web/index.html','utf8');
+const start=html.indexOf('function settingsContentColumns('),end=html.indexOf("(()=>{'use strict';",start);
+const ctx={state:{settings:{}}};vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+assert.equal(ctx.settingsContentColumns(2000,16),4);assert.equal(ctx.settingsContentColumns(500,16),1);assert.equal(ctx.settingsContentColumns(3000,32),5);assert.equal(ctx.settingsContentColumns(3000,32,true),1);
+assert(ctx.setSettingsNavIcon('settings-appearance',' 🔬 '));assert.equal(ctx.settingsNavIconValue('settings-appearance','x'),'🔬');assert(!ctx.setSettingsNavIcon('settings-appearance',''));assert.equal(ctx.settingsNavIconValue('settings-appearance','x'),'🔬');
+ctx.setSettingsNavIcon('settings-backup','💾');ctx.resetSettingsNavIcon('settings-appearance');assert.equal(ctx.settingsNavIconValue('settings-appearance','🎨'),'🎨');assert.equal(ctx.settingsNavIconValue('settings-backup','x'),'💾');
+const restored=JSON.parse(JSON.stringify(ctx.state));assert.equal(restored.settings.settingsNavigationIcons['settings-backup'],'💾');
+assert(html.includes('settingsNavigationIcons:Object.fromEntries'));assert(html.includes('column-gap:var(--card-gap,16px)!important'));assert(html.includes('margin:0 0 var(--card-gap,16px)!important'));assert(html.includes('settings-nav-closed>.settings-menu>.settings-link-row{display:none!important}'));assert(html.includes("card.classList.contains('setting-card')||card.classList.contains('settings-menu')"));
+console.log('PASS: editable navigation icon values, validation, reset, persistence fields, natural-height fixed-gap columns, collapse and mobile layout');

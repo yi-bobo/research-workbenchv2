@@ -1,0 +1,73 @@
+name: Build Android APK
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node test-settings-navigation.cjs
+      - run: node test-uniform-card-spacing.cjs
+      - run: node test-sidebar-folder-management.cjs
+      - run: node test-sidebar-save-rollback.cjs
+      - run: node test-sidebar-selector.cjs
+      - run: node test-note-draft-render.cjs
+      - run: node test-project-content-groups.cjs
+      - run: node test-project-content-save.cjs
+      - run: node test-dataset-tables.cjs
+      - run: node test-dataset-save.cjs
+      - run: node test-detail-rendering.cjs
+      - run: node test-template-dataset-colors.cjs
+      - run: node test-named-colors.cjs
+      - run: node test-task-drop-dimensions.cjs
+      - run: node test-literature-status.cjs
+      - run: node test-task-folders.cjs
+      - run: node test-project-card.cjs
+      - run: node test-page-layout.cjs
+      - run: node test-timer-centering.cjs
+      - run: node test-widescreen.cjs
+      - run: node test-card-color.cjs
+      - run: node test-totals.cjs
+      - run: node test-layout.cjs
+      - run: node test-native.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - run: python tools/prepare-icons.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Select installed SDK and NDK
+        run: python tools/select-android-sdk.py
+      - run: cargo install tauri-cli --version '^2' --locked
+      - run: cargo tauri android init --ci
+      - run: cargo tauri icon src-tauri/icons/icon.png
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Build Android with rate-limit retry
+        run: python tools/build-android.py
+      - name: Upload Android build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-build-logs
+          path: android-build-attempt-*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Research-workbench-Android-APK
+          if-no-files-found: error
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
